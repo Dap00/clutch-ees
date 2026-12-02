@@ -8,6 +8,7 @@ import {
   TEST_MIN_MINUTES,
   questionCountFor,
 } from "@/lib/test/config";
+import { sameAnswers } from "@/lib/questions/grade";
 
 function shuffle<T>(items: T[]): T[] {
   const copy = [...items];
@@ -70,7 +71,7 @@ export async function startTest(formData: FormData) {
   redirect(`/test/${attempt.id}`);
 }
 
-export async function saveAnswer(attemptId: string, questionId: string, selectedIndex: number) {
+export async function saveAnswer(attemptId: string, questionId: string, selected: number[]) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Please log in again." };
@@ -88,11 +89,24 @@ export async function saveAnswer(attemptId: string, questionId: string, selected
   }
   if (!attempt.question_ids.includes(questionId)) return { error: "Question is not in this test." };
 
+  const { data: question } = await supabase
+    .from("questions")
+    .select("options")
+    .eq("id", questionId)
+    .single();
+  if (!question) return { error: "Question not found." };
+
+  const optionCount = (question.options as string[]).length;
+  if (!Array.isArray(selected) || selected.some((i) => !Number.isInteger(i) || i < 0 || i >= optionCount)) {
+    return { error: "That answer is not valid." };
+  }
+
   const { error } = await supabase.from("attempt_answers").upsert(
     {
       attempt_id: attemptId,
       question_id: questionId,
-      selected_index: selectedIndex,
+      selected_index: null,
+      selected_indices: [...new Set(selected)].sort((a, b) => a - b),
       is_correct: false, // worked out when the test is submitted
     },
     { onConflict: "attempt_id,question_id" }
@@ -120,19 +134,20 @@ export async function submitTest(attemptId: string) {
 
   const { data: answers } = await supabase
     .from("attempt_answers")
-    .select("question_id, selected_index")
+    .select("question_id, selected_indices")
     .eq("attempt_id", attemptId);
 
   const { data: questions } = await supabase
     .from("questions")
-    .select("id, correct_index")
+    .select("id, correct_indices")
     .in("id", attempt.question_ids);
 
-  const correctById = new Map((questions ?? []).map((q) => [q.id, q.correct_index]));
+  const correctById = new Map((questions ?? []).map((q) => [q.id, q.correct_indices as number[]]));
 
   let score = 0;
   const updates = (answers ?? []).map((a) => {
-    const isCorrect = correctById.get(a.question_id) === a.selected_index;
+    // Two-answer questions only count as correct when the picks match the correct set exactly.
+    const isCorrect = sameAnswers(a.selected_indices ?? [], correctById.get(a.question_id) ?? []);
     if (isCorrect) score++;
     return supabase
       .from("attempt_answers")

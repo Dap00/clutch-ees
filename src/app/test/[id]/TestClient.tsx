@@ -3,7 +3,13 @@
 import { useEffect, useRef, useState } from "react";
 import { saveAnswer, submitTest } from "../actions";
 
-type Question = { id: string; subject: string; body: string; options: string[] };
+type Question = {
+  id: string;
+  subject: string;
+  body: string;
+  options: string[];
+  answerCount: number;
+};
 
 type Props = {
   attemptId: string;
@@ -11,7 +17,7 @@ type Props = {
   serverNow: string;
   timeLimitSeconds: number;
   questions: Question[];
-  initialAnswers: Record<string, number>;
+  initialAnswers: Record<string, number[]>;
 };
 
 const LETTERS = ["A", "B", "C", "D", "E", "F"];
@@ -34,7 +40,7 @@ export function TestClient({
   const serverMs = new Date(serverNow).getTime();
 
   const [nowMs, setNowMs] = useState<number | null>(null);
-  const [answers, setAnswers] = useState<Record<string, number>>(initialAnswers);
+  const [answers, setAnswers] = useState<Record<string, number[]>>(initialAnswers);
   const [current, setCurrent] = useState(0);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -63,7 +69,7 @@ export function TestClient({
 
   function handleSubmit() {
     if (submittedRef.current) return;
-    const unanswered = questions.length - Object.keys(answers).length;
+    const unanswered = questions.filter((q) => !(answers[q.id]?.length)).length;
     const message =
       unanswered > 0
         ? `You have ${unanswered} unanswered question(s). Submit anyway?`
@@ -74,10 +80,18 @@ export function TestClient({
     void submitTest(attemptId);
   }
 
-  function choose(questionId: string, index: number) {
+  function choose(question: Question, index: number) {
     if (timeUp || submitting) return;
-    setAnswers((prev) => ({ ...prev, [questionId]: index }));
-    saveAnswer(attemptId, questionId, index).then((res) => {
+    const current = answers[question.id] ?? [];
+    // One-answer questions replace the choice. Two-answer questions toggle each option.
+    const next =
+      question.answerCount === 1
+        ? [index]
+        : current.includes(index)
+          ? current.filter((i) => i !== index)
+          : [...current, index];
+    setAnswers((prev) => ({ ...prev, [question.id]: next }));
+    saveAnswer(attemptId, question.id, next).then((res) => {
       setSaveError(res.error ?? null);
     });
   }
@@ -122,15 +136,19 @@ export function TestClient({
         </p>
         <p className="text-lg font-medium">{question.body}</p>
 
+        {question.answerCount > 1 && (
+          <p className="text-sm font-medium">Choose {question.answerCount} answers.</p>
+        )}
+
         <div className="flex flex-col gap-2">
           {question.options.map((option, i) => {
-            const selected = answers[question.id] === i;
+            const selected = answers[question.id]?.includes(i) ?? false;
             return (
               <button
                 key={i}
                 type="button"
                 disabled={timeUp || submitting}
-                onClick={() => choose(question.id, i)}
+                onClick={() => choose(question, i)}
                 className={`flex items-start gap-3 rounded-lg border p-3 text-left ${
                   selected ? "border-green-700 bg-green-50" : "hover:bg-zinc-50"
                 } disabled:opacity-60`}
@@ -164,7 +182,7 @@ export function TestClient({
 
       <div className="grid grid-cols-6 gap-2 sm:grid-cols-10">
         {questions.map((q, i) => {
-          const answered = answers[q.id] !== undefined;
+          const answered = (answers[q.id]?.length ?? 0) > 0;
           return (
             <button
               key={q.id}

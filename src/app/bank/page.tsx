@@ -4,7 +4,16 @@ import { importQuestions } from "./actions";
 
 export const instant = false;
 
-type SearchParams = Promise<{ imported?: string; error?: string }>;
+type SearchParams = Promise<{
+  imported?: string;
+  skipped?: string;
+  updated?: string;
+  deleted?: string;
+  error?: string;
+  q?: string;
+  subject?: string;
+  year?: string;
+}>;
 
 const TEXT_EXAMPLE = `Q: What is 2 + 2?
 A) 3
@@ -25,9 +34,19 @@ export default async function BankPage({ searchParams }: { searchParams: SearchP
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
-  const { data: questions, error } = await supabase
+  const { data: subjectRows } = await supabase.from("questions").select("subject").limit(1000);
+  const subjects = [...new Set((subjectRows ?? []).map((r) => r.subject))].sort();
+
+  let query = supabase
     .from("questions")
-    .select("id, subject, year, body, options, correct_index")
+    .select("id, subject, year, body, options, correct_indices, created_by");
+  if (params.subject) query = query.eq("subject", params.subject);
+  if (params.year && Number.isInteger(Number(params.year))) query = query.eq("year", Number(params.year));
+  if (params.q?.trim()) {
+    // Escape the characters that have a special meaning in LIKE searches.
+    query = query.ilike("body", `%${params.q.trim().replace(/[%_]/g, "\\$&")}%`);
+  }
+  const { data: questions, error } = await query
     .order("created_at", { ascending: false })
     .limit(200);
 
@@ -41,7 +60,14 @@ export default async function BankPage({ searchParams }: { searchParams: SearchP
       {params.imported && (
         <p className="rounded-lg bg-green-50 p-4 text-sm text-green-700">
           Imported {params.imported} question(s).
+          {params.skipped && Number(params.skipped) > 0 ? ` Skipped ${params.skipped} duplicate(s).` : ""}
         </p>
+      )}
+      {params.updated && (
+        <p className="rounded-lg bg-green-50 p-4 text-sm text-green-700">Question updated.</p>
+      )}
+      {params.deleted && (
+        <p className="rounded-lg bg-green-50 p-4 text-sm text-green-700">Question deleted.</p>
       )}
       {params.error && (
         <p className="rounded-lg bg-red-50 p-4 text-sm text-red-700">{params.error}</p>
@@ -87,6 +113,10 @@ export default async function BankPage({ searchParams }: { searchParams: SearchP
           <p className="mt-2">
             CSV needs a header row: subject,year,question,optionA,optionB,optionC,optionD,answer,explanation
           </p>
+          <p className="mt-2">
+            Two-answer questions: write the letters with a space or comma, such as &quot;A C&quot; in CSV or
+            &quot;Answer: A, C&quot; in pasted text. In JSON use &quot;correct_indices&quot;: [0, 2].
+          </p>
         </details>
       </form>
 
@@ -94,18 +124,49 @@ export default async function BankPage({ searchParams }: { searchParams: SearchP
         <h2 className="text-xl font-semibold">
           Questions ({questions?.length ?? 0}{questions && questions.length === 200 ? "+" : ""})
         </h2>
-        {error && <p className="text-red-700">Could not load questions: {error.message}</p>}
-        {questions?.map((q) => (
-          <div key={q.id} className="rounded-lg border p-4">
-            <p className="text-xs text-zinc-500">
-              {q.subject}{q.year ? ` · ${q.year}` : ""}
-            </p>
-            <p className="mt-1 font-medium">{q.body}</p>
-            <p className="mt-2 text-sm text-green-700">
-              Answer: {String.fromCharCode(65 + q.correct_index)}. {q.options[q.correct_index]}
-            </p>
+
+        <form method="get" action="/bank" className="grid grid-cols-1 gap-3 rounded-lg border p-4 sm:grid-cols-4">
+          <input
+            name="q"
+            defaultValue={params.q ?? ""}
+            placeholder="Search question text"
+            className="rounded border p-2 sm:col-span-2"
+          />
+          <select name="subject" defaultValue={params.subject ?? ""} className="rounded border p-2">
+            <option value="">All subjects</option>
+            {subjects.map((s) => (
+              <option key={s} value={s}>{s}</option>
+            ))}
+          </select>
+          <input name="year" defaultValue={params.year ?? ""} placeholder="Year" className="rounded border p-2" />
+          <div className="flex gap-2 sm:col-span-4">
+            <button type="submit" className="rounded-lg bg-zinc-900 px-4 py-2 text-white">Search</button>
+            <a href="/bank" className="rounded-lg border px-4 py-2">Clear</a>
           </div>
-        ))}
+        </form>
+
+        {error && <p className="text-red-700">Could not load questions: {error.message}</p>}
+        {questions && questions.length === 0 && <p className="text-zinc-600">No questions match.</p>}
+        {questions?.map((q) => {
+          const correct = q.correct_indices as number[];
+          return (
+            <div key={q.id} className="rounded-lg border p-4">
+              <p className="text-xs text-zinc-500">
+                {q.subject}{q.year ? ` · ${q.year}` : ""}
+              </p>
+              <p className="mt-1 font-medium">{q.body}</p>
+              <p className="mt-2 text-sm text-green-700">
+                {correct.length > 1 ? "Answers" : "Answer"}:{" "}
+                {correct.map((i) => `${String.fromCharCode(65 + i)}. ${q.options[i]}`).join(" · ")}
+              </p>
+              {q.created_by === user.id && (
+                <a href={`/bank/${q.id}`} className="mt-2 inline-block text-sm underline">
+                  Edit
+                </a>
+              )}
+            </div>
+          );
+        })}
       </section>
     </main>
   );

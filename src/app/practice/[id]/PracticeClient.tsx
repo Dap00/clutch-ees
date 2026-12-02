@@ -3,11 +3,17 @@
 import { useState } from "react";
 import { answerPractice, finishPractice } from "../actions";
 
-type Question = { id: string; subject: string; body: string; options: string[] };
+type Question = {
+  id: string;
+  subject: string;
+  body: string;
+  options: string[];
+  answerCount: number;
+};
 
 export type Revealed = {
-  selected: number;
-  correctIndex: number;
+  selected: number[];
+  correctIndices: number[];
   isCorrect: boolean;
   explanation: string | null;
 };
@@ -22,6 +28,7 @@ const LETTERS = ["A", "B", "C", "D", "E", "F"];
 
 export function PracticeClient({ attemptId, questions, initialRevealed }: Props) {
   const [revealed, setRevealed] = useState<Record<string, Revealed>>(initialRevealed);
+  const [picks, setPicks] = useState<Record<string, number[]>>({});
   const [current, setCurrent] = useState(0);
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -32,11 +39,10 @@ export function PracticeClient({ attemptId, questions, initialRevealed }: Props)
   const answeredCount = Object.keys(revealed).length;
   const correctCount = Object.values(revealed).filter((r) => r.isCorrect).length;
 
-  async function choose(questionId: string, index: number) {
-    if (revealed[questionId] || pendingId) return;
+  async function submit(questionId: string, indices: number[]) {
     setPendingId(questionId);
     setError(null);
-    const res = await answerPractice(attemptId, questionId, index);
+    const res = await answerPractice(attemptId, questionId, indices);
     setPendingId(null);
     if ("error" in res) {
       setError(res.error);
@@ -45,12 +51,28 @@ export function PracticeClient({ attemptId, questions, initialRevealed }: Props)
     setRevealed((prev) => ({
       ...prev,
       [questionId]: {
-        selected: index,
-        correctIndex: res.correctIndex,
+        selected: indices,
+        correctIndices: res.correctIndices,
         isCorrect: res.isCorrect,
         explanation: res.explanation,
       },
     }));
+  }
+
+  function choose(q: Question, index: number) {
+    if (revealed[q.id] || pendingId) return;
+    // One-answer questions are checked straight away. Two-answer questions toggle each option.
+    if (q.answerCount === 1) {
+      void submit(q.id, [index]);
+      return;
+    }
+    setPicks((prev) => {
+      const current = prev[q.id] ?? [];
+      const next = current.includes(index)
+        ? current.filter((i) => i !== index)
+        : [...current, index];
+      return { ...prev, [q.id]: next };
+    });
   }
 
   function handleFinish() {
@@ -70,6 +92,8 @@ export function PracticeClient({ attemptId, questions, initialRevealed }: Props)
   }
 
   const result = revealed[question.id];
+  const picked = picks[question.id] ?? [];
+  const readyToCheck = picked.length === question.answerCount && pendingId === null;
 
   return (
     <main className="mx-auto flex max-w-2xl flex-col gap-4 p-4">
@@ -88,19 +112,25 @@ export function PracticeClient({ attemptId, questions, initialRevealed }: Props)
         </p>
         <p className="text-lg font-medium">{question.body}</p>
 
+        {question.answerCount > 1 && !result && (
+          <p className="text-sm font-medium">Choose {question.answerCount} answers.</p>
+        )}
+
         <div className="flex flex-col gap-2">
           {question.options.map((option, i) => {
             let style = "hover:bg-zinc-50";
             if (result) {
-              if (i === result.correctIndex) style = "border-green-700 bg-green-50";
-              else if (i === result.selected) style = "border-red-600 bg-red-50";
+              if (result.correctIndices.includes(i)) style = "border-green-700 bg-green-50";
+              else if (result.selected.includes(i)) style = "border-red-600 bg-red-50";
+            } else if (picked.includes(i)) {
+              style = "border-zinc-900 bg-zinc-100";
             }
             return (
               <button
                 key={i}
                 type="button"
                 disabled={!!result || pendingId !== null}
-                onClick={() => choose(question.id, i)}
+                onClick={() => choose(question, i)}
                 className={`flex items-start gap-3 rounded-lg border p-3 text-left ${style} disabled:cursor-default`}
               >
                 <span className="font-bold">{LETTERS[i]}.</span>
@@ -110,12 +140,25 @@ export function PracticeClient({ attemptId, questions, initialRevealed }: Props)
           })}
         </div>
 
+        {!result && question.answerCount > 1 && (
+          <button
+            type="button"
+            onClick={() => submit(question.id, picked)}
+            disabled={!readyToCheck}
+            className="self-start rounded-lg bg-zinc-900 px-5 py-2 text-white disabled:opacity-40"
+          >
+            Check answer
+          </button>
+        )}
+
         {result && (
           <div className="flex flex-col gap-2 rounded-lg bg-zinc-50 p-4 text-sm">
             <p className={`font-bold ${result.isCorrect ? "text-green-700" : "text-red-700"}`}>
               {result.isCorrect
                 ? "Correct"
-                : `Not quite. The answer is ${LETTERS[result.correctIndex]}.`}
+                : `Not quite. The ${result.correctIndices.length > 1 ? "answers are" : "answer is"} ${result.correctIndices
+                    .map((i) => LETTERS[i])
+                    .join(" and ")}.`}
             </p>
             {result.explanation && <p className="text-zinc-700">{result.explanation}</p>}
           </div>

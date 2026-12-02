@@ -19,35 +19,49 @@ export default async function PracticePage({ params }: { params: Promise<{ id: s
   if (!attempt || attempt.mode !== "practice") redirect("/practice");
   if (attempt.submitted_at) redirect("/practice");
 
-  // Questions are fetched in chunks. correct_index is left out here, so the answer is only
-  // sent to the browser for questions the person has already answered (see below).
+  // Questions are fetched in chunks. The correct answers are read here only to count them,
+  // and are not sent to the browser until the person has answered that question.
   const ids: string[] = attempt.question_ids;
-  const questions: { id: string; subject: string; body: string; options: string[] }[] = [];
+  const raw: {
+    id: string;
+    subject: string;
+    body: string;
+    options: string[];
+    correct_indices: number[];
+  }[] = [];
   for (let i = 0; i < ids.length; i += 100) {
     const { data } = await supabase
       .from("questions")
-      .select("id, subject, body, options")
+      .select("id, subject, body, options, correct_indices")
       .in("id", ids.slice(i, i + 100));
-    questions.push(...(data ?? []));
+    raw.push(...(data ?? []));
   }
 
   const order = new Map<string, number>(ids.map((qid, i) => [qid, i]));
-  const ordered = [...questions].sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
+  const questions = raw
+    .sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0))
+    .map((q) => ({
+      id: q.id,
+      subject: q.subject,
+      body: q.body,
+      options: q.options,
+      answerCount: q.correct_indices.length,
+    }));
 
   const { data: saved } = await supabase
     .from("attempt_answers")
-    .select("question_id, selected_index, is_correct")
+    .select("question_id, selected_indices, selected_index, is_correct")
     .eq("attempt_id", id);
 
   // Rebuild feedback for questions already answered, so a refresh keeps the same view.
   const initialRevealed: Record<string, Revealed> = {};
   const savedIds = (saved ?? []).map((s) => s.question_id);
   if (savedIds.length > 0) {
-    const details: { id: string; correct_index: number; explanation: string | null }[] = [];
+    const details: { id: string; correct_indices: number[]; explanation: string | null }[] = [];
     for (let i = 0; i < savedIds.length; i += 100) {
       const { data } = await supabase
         .from("questions")
-        .select("id, correct_index, explanation")
+        .select("id, correct_indices, explanation")
         .in("id", savedIds.slice(i, i + 100));
       details.push(...(data ?? []));
     }
@@ -55,9 +69,14 @@ export default async function PracticePage({ params }: { params: Promise<{ id: s
     for (const s of saved ?? []) {
       const d = detailById.get(s.question_id);
       if (!d) continue;
+      const picks: number[] = s.selected_indices?.length
+        ? s.selected_indices
+        : s.selected_index == null
+          ? []
+          : [s.selected_index];
       initialRevealed[s.question_id] = {
-        selected: s.selected_index,
-        correctIndex: d.correct_index,
+        selected: picks,
+        correctIndices: d.correct_indices,
         isCorrect: s.is_correct,
         explanation: d.explanation,
       };
@@ -67,7 +86,7 @@ export default async function PracticePage({ params }: { params: Promise<{ id: s
   return (
     <PracticeClient
       attemptId={id}
-      questions={ordered}
+      questions={questions}
       initialRevealed={initialRevealed}
     />
   );

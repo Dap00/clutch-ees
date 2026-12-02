@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { PRACTICE_SIZES } from "@/lib/practice/config";
+import { normaliseCorrect, sameAnswers } from "@/lib/questions/grade";
 
 function shuffle<T>(items: T[]): T[] {
   const copy = [...items];
@@ -57,12 +58,12 @@ export async function startPractice(formData: FormData) {
 
 export type AnswerResult =
   | { error: string }
-  | { ok: true; correctIndex: number; isCorrect: boolean; explanation: string | null };
+  | { ok: true; correctIndices: number[]; isCorrect: boolean; explanation: string | null };
 
 export async function answerPractice(
   attemptId: string,
   questionId: string,
-  selectedIndex: number
+  selected: number[]
 ): Promise<AnswerResult> {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
@@ -89,29 +90,37 @@ export async function answerPractice(
 
   const { data: question } = await supabase
     .from("questions")
-    .select("options, correct_index, explanation")
+    .select("options, correct_indices, explanation")
     .eq("id", questionId)
     .single();
   if (!question) return { error: "Question not found." };
 
   const options = question.options as string[];
-  if (!Number.isInteger(selectedIndex) || selectedIndex < 0 || selectedIndex >= options.length) {
+  const correct = normaliseCorrect(question.correct_indices as number[]);
+  const picks = normaliseCorrect(selected);
+
+  if (picks.length === 0 || picks.some((i) => !Number.isInteger(i) || i < 0 || i >= options.length)) {
     return { error: "That answer is not valid." };
   }
+  // Two-answer questions must have exactly two picks, so the grading is never partial.
+  if (picks.length !== correct.length) {
+    return { error: `Choose exactly ${correct.length} answer${correct.length > 1 ? "s" : ""}.` };
+  }
 
-  const isCorrect = selectedIndex === question.correct_index;
+  const isCorrect = sameAnswers(picks, correct);
 
   const { error } = await supabase.from("attempt_answers").insert({
     attempt_id: attemptId,
     question_id: questionId,
-    selected_index: selectedIndex,
+    selected_index: null,
+    selected_indices: picks,
     is_correct: isCorrect,
   });
   if (error) return { error: error.message };
 
   return {
     ok: true,
-    correctIndex: question.correct_index,
+    correctIndices: correct,
     isCorrect,
     explanation: question.explanation ?? null,
   };
