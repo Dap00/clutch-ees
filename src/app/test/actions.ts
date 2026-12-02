@@ -1,0 +1,156 @@
+"use server";
+
+import { redirect } from "next/navigation";
+import { createClient } from "@/lib/supabase/server";
+import {
+  TEST_GRACE_SECONDS,
+  TEST_MAX_MINUTES,
+  TEST_MIN_MINUTES,
+  questionCountFor,
+} from "@/lib/test/config";
+
+function shuffle<T>(items: T[]): T[] {
+  const copy = [...items];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+function secondsSince(iso: string) {
+  return (Date.now() - new Date(iso).getTime()) / 1000;
+}
+
+export async function startTest(formData: FormData) {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+
+  const subject = String(formData.get("subject") ?? "all");
+  const minutes = Number(formData.get("minutes"));
+  if (!Number.isInteger(minutes) || minutes < TEST_MIN_MINUTES || minutes > TEST_MAX_MINUTES) {
+    redirect(
+      `/test?error=${encodeURIComponent(
+        `Choose between ${TEST_MIN_MINUTES} and ${TEST_MAX_MINUTES} minutes.`
+      )}`
+    );
+  }
+  const timeLimitSeconds = minutes * 60;
+  const wantedQuestions = questionCountFor(timeLimitSeconds);
+
+  let query = supabase.from("questions").select("id");
+  if (subject !== "all") query = query.eq("subject", subject);
+  const { data: pool, error } = await query.limit(1000);
+
+  if (error) redirect(`/test?error=${encodeURIComponent(error.message)}`);
+  if (!pool || pool.length === 0) {
+    redirect(`/test?error=${encodeURIComponent("No questions available for that choice.")}`);
+  }
+
+  const questionIds = shuffle(pool.map((q) => q.id)).slice(0, wantedQuestions);
+
+  const { data: attempt, error: insertError } = await supabase
+    .from("attempts")
+    .insert({
+      user_id: user.id,
+      mode: "timed",
+      subject: subject === "all" ? null : subject,
+      time_limit_seconds: timeLimitSeconds,
+      total: questionIds.length,
+      question_ids: questionIds,
+    })
+    .select("id")
+    .single();
+
+  if (insertError || !attempt) {
+    redirect(`/test?error=${encodeURIComponent(insertError?.message ?? "Could not start the test.")}`);
+  }
+
+  redirect(`/test/${attempt.id}`);
+}
+
+export async function saveAnswer(attemptId: string, questionId: string, selectedIndex: number) {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { error: "Please log in again." };
+
+  const { data: attempt } = await supabase
+    .from("attempts")
+    .select("id, started_at, submitted_at, time_limit_seconds, question_ids")
+    .eq("id", attemptId)
+    .single();
+
+  if (!attempt) return { error: "Test not found." };
+  if (attempt.submitted_at) return { error: "This test is already submitted." };
+  if (secondsSince(attempt.started_at) > attempt.time_limit_seconds + TEST_GRACE_SECONDS) {
+    return { error: "Time is up." };
+  }
+  if (!attempt.question_ids.includes(questionId)) return { error: "Question is not in this test." };
+
+  const { error } = await supabase.from("attempt_answers").upsert(
+    {
+      attempt_id: attemptId,
+      question_id: questionId,
+      selected_index: selectedIndex,
+      is_correct: false, // worked out when the test is submitted
+    },
+    { onConflict: "attempt_id,question_id" }
+  );
+
+  if (error) return { error: error.message };
+  return { ok: true as const };
+}
+
+export async function submitTest(attemptId: string) {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+
+  const { data: attempt } = await supabase
+    .from("attempts")
+    .select("id, started_at, submitted_at, time_limit_seconds, question_ids")
+    .eq("id", attemptId)
+    .single();
+
+  if (!attempt) redirect("/test");
+  if (attempt.submitted_at) redirect(`/test/${attemptId}/results`);
+
+  const timedOut = secondsSince(attempt.started_at) > attempt.time_limit_seconds + TEST_GRACE_SECONDS;
+
+  const { data: answers } = await supabase
+    .from("attempt_answers")
+    .select("question_id, selected_index")
+    .eq("attempt_id", attemptId);
+
+  const { data: questions } = await supabase
+    .from("questions")
+    .select("id, correct_index")
+    .in("id", attempt.question_ids);
+
+  const correctById = new Map((questions ?? []).map((q) => [q.id, q.correct_index]));
+
+  let score = 0;
+  const updates = (answers ?? []).map((a) => {
+    const isCorrect = correctById.get(a.question_id) === a.selected_index;
+    if (isCorrect) score++;
+    return supabase
+      .from("attempt_answers")
+      .update({ is_correct: isCorrect })
+      .eq("attempt_id", attemptId)
+      .eq("question_id", a.question_id);
+  });
+  await Promise.all(updates);
+
+  await supabase
+    .from("attempts")
+    .update({
+      submitted_at: new Date().toISOString(),
+      score,
+      total: attempt.question_ids.length,
+      timed_out: timedOut,
+    })
+    .eq("id", attemptId);
+
+  redirect(`/test/${attemptId}/results`);
+}
