@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { answerPractice, finishPractice } from "../actions";
 
 type Question = {
@@ -86,6 +86,27 @@ export function PracticeClient({ attemptId, questions, initialRevealed }: Props)
     setFinishing(true);
     void finishPractice(attemptId);
   }
+
+  // Keyboard: 1 to 6 pick an option, arrows move, Enter checks a two-answer question.
+  // This sits above the early return below, so React always sees the hooks in the same order.
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const q = questions[current];
+      if (!q) return;
+      if (e.key === "ArrowLeft") setCurrent((c) => Math.max(0, c - 1));
+      else if (e.key === "ArrowRight") setCurrent((c) => Math.min(questions.length - 1, c + 1));
+      else if (e.key === "Enter" && q.answerCount > 1 && (picks[q.id]?.length ?? 0) === q.answerCount && !revealed[q.id] && !pendingId) {
+        void submit(q.id, picks[q.id] ?? []);
+      } else if (/^[1-6]$/.test(e.key) && Number(e.key) <= q.options.length) {
+        choose(q, Number(e.key) - 1);
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
 
   if (total === 0 || !question) {
     return <p className="p-6">This practice session has no questions.</p>;

@@ -24,6 +24,9 @@ export default async function DashboardPage() {
       <a href="/history" className="rounded-lg border px-6 py-3">
         History
       </a>
+      <a href="/review" className="rounded-lg border px-6 py-3">
+        Review mistakes
+      </a>
     </main>
   );
 }

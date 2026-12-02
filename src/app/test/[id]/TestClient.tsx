@@ -104,6 +104,22 @@ export function TestClient({
   const behindPace = current + 1 < onPaceQuestion;
   const lowTime = remaining <= 60 && nowMs !== null;
 
+  // Keyboard: 1 to 6 pick an option, left and right arrows move between questions.
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const q = questions[current];
+      if (!q) return;
+      if (e.key === "ArrowLeft") setCurrent((c) => Math.max(0, c - 1));
+      else if (e.key === "ArrowRight") setCurrent((c) => Math.min(questions.length - 1, c + 1));
+      else if (/^[1-6]$/.test(e.key) && Number(e.key) <= q.options.length) choose(q, Number(e.key) - 1);
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
   if (total === 0 || !question) {
     return <p className="p-6">This test has no questions.</p>;
   }
@@ -127,7 +143,9 @@ export function TestClient({
         </p>
       )}
       {saveError && (
-        <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">Not saved: {saveError}</p>
+        <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
+          Your last answer was not saved ({saveError}). Check your connection, then pick it again.
+        </p>
       )}
 
       <section className="flex flex-col gap-4 rounded-lg border p-5">

@@ -9,7 +9,7 @@ import {
 
 export const instant = false;
 
-type SearchParams = Promise<{ error?: string }>;
+type SearchParams = Promise<{ error?: string; minutes?: string }>;
 
 export default async function StartTestPage({ searchParams }: { searchParams: SearchParams }) {
   const params = await searchParams;
@@ -39,7 +39,7 @@ export default async function StartTestPage({ searchParams }: { searchParams: Se
             type="number"
             min={TEST_MIN_MINUTES}
             max={TEST_MAX_MINUTES}
-            defaultValue={TEST_DEFAULT_MINUTES}
+            defaultValue={params.minutes ?? TEST_DEFAULT_MINUTES}
             required
             className="rounded border p-2"
           />
@@ -62,6 +62,10 @@ export default async function StartTestPage({ searchParams }: { searchParams: Se
           Start test
         </button>
       </form>
+
+      <a href={`/test?minutes=${TEST_MAX_MINUTES}`} className="text-sm text-zinc-700 underline">
+        Full mock paper ({TEST_MAX_MINUTES} minutes, as many questions as the bank allows)
+      </a>
     </main>
   );
 }
