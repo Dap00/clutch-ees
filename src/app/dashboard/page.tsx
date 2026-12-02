@@ -21,6 +21,9 @@ export default async function DashboardPage() {
       <a href="/bank" className="rounded-lg bg-zinc-900 px-6 py-3 text-white hover:bg-zinc-700">
         Question bank
       </a>
+      <a href="/history" className="rounded-lg border px-6 py-3">
+        History
+      </a>
     </main>
   );
 }

@@ -143,5 +143,5 @@ export async function finishPractice(attemptId: string) {
     .update({ submitted_at: new Date().toISOString(), score, total })
     .eq("id", attemptId);
 
-  redirect(`/practice?done=${score}&of=${total}`);
+  redirect(`/test/${attemptId}/results`);
 }
