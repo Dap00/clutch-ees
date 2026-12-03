@@ -28,7 +28,7 @@ export default async function ResultsPage({ params }: { params: Promise<{ id: st
   const subjectById = new Map<string, string>();
   for (let i = 0; i < questionIds.length; i += 100) {
     const { data } = await supabase
-      .from("questions")
+      .from("questions_public")
       .select("id, subject")
       .in("id", questionIds.slice(i, i + 100));
     for (const q of data ?? []) subjectById.set(q.id, q.subject);

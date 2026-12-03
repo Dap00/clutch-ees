@@ -20,19 +20,19 @@ export default async function TestPage({ params }: { params: Promise<{ id: strin
   if (attempt.submitted_at) redirect(`/test/${id}/results`);
 
   // Fetch in chunks so long tests (up to 180 minutes) don't exceed request size limits.
-  // The correct answers are read only to count them. Only the count is sent to the browser.
+  // questions_public has no answers in it, so nothing secret reaches the browser.
   const ids: string[] = attempt.question_ids;
   const raw: {
     id: string;
     subject: string;
     body: string;
     options: string[];
-    correct_indices: number[];
+    answer_count: number;
   }[] = [];
   for (let i = 0; i < ids.length; i += 100) {
     const { data } = await supabase
-      .from("questions")
-      .select("id, subject, body, options, correct_indices")
+      .from("questions_public")
+      .select("id, subject, body, options, answer_count")
       .in("id", ids.slice(i, i + 100));
     raw.push(...(data ?? []));
   }
@@ -51,7 +51,7 @@ export default async function TestPage({ params }: { params: Promise<{ id: strin
       subject: q.subject,
       body: q.body,
       options: q.options,
-      answerCount: q.correct_indices.length,
+      answerCount: q.answer_count,
     }));
 
   const initialAnswers: Record<string, number[]> = {};

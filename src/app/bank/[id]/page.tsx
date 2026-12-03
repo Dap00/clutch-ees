@@ -8,7 +8,7 @@ export const instant = false;
 
 type SearchParams = Promise<{ error?: string }>;
 
-// Only the person who added a question can edit or delete it.
+// Only admins can see questions here. The database hides them from everyone else.
 export default async function EditQuestionPage({
   params,
   searchParams,
@@ -28,7 +28,7 @@ export default async function EditQuestionPage({
     .eq("id", id)
     .single();
 
-  if (!q || q.created_by !== user.id) redirect("/bank");
+  if (!q) redirect("/bank");
 
   const letters = (q.correct_indices as number[]).map(letterFor).join(", ");
 

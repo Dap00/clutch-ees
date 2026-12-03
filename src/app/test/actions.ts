@@ -9,6 +9,7 @@ import {
   questionCountFor,
 } from "@/lib/test/config";
 import { sameAnswers } from "@/lib/questions/grade";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 function shuffle<T>(items: T[]): T[] {
   const copy = [...items];
@@ -40,7 +41,7 @@ export async function startTest(formData: FormData) {
   const timeLimitSeconds = minutes * 60;
   const wantedQuestions = questionCountFor(timeLimitSeconds);
 
-  let query = supabase.from("questions").select("id");
+  let query = supabase.from("questions_public").select("id");
   if (subject !== "all") query = query.eq("subject", subject);
   const { data: pool, error } = await query.limit(1000);
 
@@ -90,7 +91,7 @@ export async function saveAnswer(attemptId: string, questionId: string, selected
   if (!attempt.question_ids.includes(questionId)) return { error: "Question is not in this test." };
 
   const { data: question } = await supabase
-    .from("questions")
+    .from("questions_public")
     .select("options")
     .eq("id", questionId)
     .single();
@@ -137,7 +138,8 @@ export async function submitTest(attemptId: string) {
     .select("question_id, selected_indices")
     .eq("attempt_id", attemptId);
 
-  const { data: questions } = await supabase
+  // Answers are read with the server-only client, after ownership was checked above.
+  const { data: questions } = await createAdminClient()
     .from("questions")
     .select("id, correct_indices")
     .in("id", attempt.question_ids);

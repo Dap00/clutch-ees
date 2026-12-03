@@ -35,14 +35,14 @@ const ACTIONS = [
   {
     href: "/leaderboard",
     title: "Leaderboard",
-    body: "See where you rank among everyone using the app.",
+    body: "See who is on top. Turn yours on in your profile.",
     style: "border bg-white text-zinc-900 hover:border-zinc-400",
     sub: "text-zinc-500",
   },
   {
-    href: "/bank",
-    title: "Question bank",
-    body: "Add, search, edit and delete the questions you've added.",
+    href: "/profile",
+    title: "Profile",
+    body: "Your name, leaderboard setting, invites and help.",
     style: "border bg-white text-zinc-900 hover:border-zinc-400",
     sub: "text-zinc-500",
   },
@@ -53,8 +53,23 @@ export default async function DashboardPage() {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
+  const { data: isAdmin } = await supabase.rpc("is_admin");
+
   const firstName = ((user.user_metadata?.full_name as string | undefined) ?? user.email ?? "there")
     .split(" ")[0];
+
+  const cards = isAdmin
+    ? [
+        ...ACTIONS,
+        {
+          href: "/bank",
+          title: "Question bank",
+          body: "Admins only. Add, search, edit and delete questions.",
+          style: "border-2 border-dashed border-green-600 bg-white text-zinc-900 hover:border-solid",
+          sub: "text-zinc-500",
+        },
+      ]
+    : ACTIONS;
 
   return (
     <main className="min-h-screen bg-zinc-100 text-zinc-900">
@@ -67,9 +82,6 @@ export default async function DashboardPage() {
               <h1 className="text-3xl font-black tracking-tight">Hey, {firstName}</h1>
             </div>
           </div>
-          <a href="/bank" className="text-sm font-semibold text-zinc-600 underline-offset-4 hover:underline">
-            Question bank
-          </a>
         </header>
 
         <p className="max-w-xl text-lg text-zinc-600">
@@ -77,7 +89,7 @@ export default async function DashboardPage() {
         </p>
 
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {ACTIONS.map((a) => (
+          {cards.map((a) => (
             <a
               key={a.href}
               href={a.href}

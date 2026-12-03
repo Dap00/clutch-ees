@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { PRACTICE_SIZES } from "@/lib/practice/config";
 import { normaliseCorrect, sameAnswers } from "@/lib/questions/grade";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 function shuffle<T>(items: T[]): T[] {
   const copy = [...items];
@@ -25,7 +26,7 @@ export async function startPractice(formData: FormData) {
     redirect(`/practice?error=${encodeURIComponent("Choose a session size from the list.")}`);
   }
 
-  let query = supabase.from("questions").select("id");
+  let query = supabase.from("questions_public").select("id");
   if (subject !== "all") query = query.eq("subject", subject);
   const { data: pool, error } = await query.limit(1000);
 
@@ -88,7 +89,8 @@ export async function answerPractice(
     .maybeSingle();
   if (existing) return { error: "You have already answered this question." };
 
-  const { data: question } = await supabase
+  // The correct answer is read with the server-only client, so the browser never receives it early.
+  const { data: question } = await createAdminClient()
     .from("questions")
     .select("options, correct_indices, explanation")
     .eq("id", questionId)

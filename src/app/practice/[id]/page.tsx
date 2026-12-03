@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { PracticeClient, type Revealed } from "./PracticeClient";
 
 export const instant = false;
@@ -19,20 +20,19 @@ export default async function PracticePage({ params }: { params: Promise<{ id: s
   if (!attempt || attempt.mode !== "practice") redirect("/practice");
   if (attempt.submitted_at) redirect("/practice");
 
-  // Questions are fetched in chunks. The correct answers are read here only to count them,
-  // and are not sent to the browser until the person has answered that question.
+  // questions_public has no answers in it, so the browser only gets the question and the number of answers.
   const ids: string[] = attempt.question_ids;
   const raw: {
     id: string;
     subject: string;
     body: string;
     options: string[];
-    correct_indices: number[];
+    answer_count: number;
   }[] = [];
   for (let i = 0; i < ids.length; i += 100) {
     const { data } = await supabase
-      .from("questions")
-      .select("id, subject, body, options, correct_indices")
+      .from("questions_public")
+      .select("id, subject, body, options, answer_count")
       .in("id", ids.slice(i, i + 100));
     raw.push(...(data ?? []));
   }
@@ -45,7 +45,7 @@ export default async function PracticePage({ params }: { params: Promise<{ id: s
       subject: q.subject,
       body: q.body,
       options: q.options,
-      answerCount: q.correct_indices.length,
+      answerCount: q.answer_count,
     }));
 
   const { data: saved } = await supabase
@@ -54,12 +54,13 @@ export default async function PracticePage({ params }: { params: Promise<{ id: s
     .eq("attempt_id", id);
 
   // Rebuild feedback for questions already answered, so a refresh keeps the same view.
+  // Answers are only read here for questions this person has already answered.
   const initialRevealed: Record<string, Revealed> = {};
   const savedIds = (saved ?? []).map((s) => s.question_id);
   if (savedIds.length > 0) {
     const details: { id: string; correct_indices: number[]; explanation: string | null }[] = [];
     for (let i = 0; i < savedIds.length; i += 100) {
-      const { data } = await supabase
+      const { data } = await createAdminClient()
         .from("questions")
         .select("id, correct_indices, explanation")
         .in("id", savedIds.slice(i, i + 100));

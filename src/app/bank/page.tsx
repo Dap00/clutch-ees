@@ -34,6 +34,19 @@ export default async function BankPage({ searchParams }: { searchParams: SearchP
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
+  const { data: isAdmin } = await supabase.rpc("is_admin");
+  if (!isAdmin) {
+    return (
+      <main className="mx-auto flex max-w-md flex-col gap-4 p-6">
+        <h1 className="text-2xl font-bold">Question bank</h1>
+        <p className="text-zinc-600">
+          The question bank is for admins only. You can still take tests and practice from the dashboard.
+        </p>
+        <a href="/dashboard" className="underline">Back to dashboard</a>
+      </main>
+    );
+  }
+
   const { data: subjectRows } = await supabase.from("questions").select("subject").limit(1000);
   const subjects = [...new Set((subjectRows ?? []).map((r) => r.subject))].sort();
 

@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { letterFor } from "@/lib/questions/grade";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 export const instant = false;
 
@@ -71,7 +72,8 @@ export default async function ReviewPage({ searchParams }: { searchParams: Searc
     explanation: string | null;
   }[] = [];
   for (let i = 0; i < questionIds.length; i += 100) {
-    const { data } = await supabase
+    // Only the questions you got wrong are looked up, so the answers shown are ones you've already seen.
+    const { data } = await createAdminClient()
       .from("questions")
       .select("id, subject, body, options, correct_indices, explanation")
       .in("id", questionIds.slice(i, i + 100));

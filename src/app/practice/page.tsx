@@ -13,7 +13,7 @@ export default async function PracticeStartPage({ searchParams }: { searchParams
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
-  const { data: rows } = await supabase.from("questions").select("subject").limit(1000);
+  const { data: rows } = await supabase.from("questions_public").select("subject").limit(1000);
   const subjects = [...new Set((rows ?? []).map((r) => r.subject))].sort();
 
   return (
