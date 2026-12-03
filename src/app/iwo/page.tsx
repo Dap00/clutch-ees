@@ -49,7 +49,8 @@ export default async function IwoCenterPage({ searchParams }: { searchParams: Se
           />
         </label>
         <p className="text-sm text-zinc-600">
-          Each minute on the clock is {IWO_SECONDS_PER_MINUTE} real seconds. Questions come {IWO_PAGE_SIZE} to a page.
+          The clock shows the minutes you choose, but each minute runs for {IWO_SECONDS_PER_MINUTE} real seconds.
+          So 7 minutes on the clock lasts 3 minutes 30 seconds. Questions come {IWO_PAGE_SIZE} to a page.
           The test submits itself when time runs out.
         </p>
 

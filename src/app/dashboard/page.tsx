@@ -15,7 +15,7 @@ const ACTIONS = [
   {
     href: "/iwo",
     title: "Iwo CBT Center",
-    body: "Five questions a page. Each minute on the clock is 30 seconds.",
+    body: "Iwo Brutal CBT Mode Session",
     style: "border-2 border-zinc-900 bg-white text-zinc-900 hover:border-zinc-600",
     sub: "text-zinc-500",
   },

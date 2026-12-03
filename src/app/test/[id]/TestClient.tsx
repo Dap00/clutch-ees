@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { saveAnswer, submitTest } from "../actions";
+import { IWO_SECONDS_PER_MINUTE } from "@/lib/test/config";
 
 type Question = {
   id: string;
@@ -120,7 +121,9 @@ export function TestClient({
   const secondsPerQuestion = total ? timeLimitSeconds / total : 14;
   const onPaceQuestion = Math.min(total, Math.floor(elapsed / secondsPerQuestion) + 1);
   const behindPace = current + 1 < onPaceQuestion;
-  const lowTime = remaining <= 60 && nowMs !== null;
+  // Iwo tests show the full minutes on the clock, while the real time runs at 30 seconds per minute.
+  const clockRemaining = iwo ? remaining * (60 / IWO_SECONDS_PER_MINUTE) : remaining;
+  const lowTime = clockRemaining <= 60 && nowMs !== null;
 
   function toggleFlag(questionId: string) {
     setFlagged((prev) => ({ ...prev, [questionId]: !prev[questionId] }));
@@ -223,12 +226,12 @@ export function TestClient({
           className={`rounded-lg px-4 py-2 font-mono text-4xl font-bold sm:text-5xl ${
             lowTime
               ? "animate-pulse bg-red-600 text-white"
-              : nowMs !== null && remaining <= 300
+              : nowMs !== null && clockRemaining <= 300
                 ? "bg-amber-400 text-zinc-900"
                 : "bg-zinc-900 text-white"
           }`}
         >
-          {nowMs === null ? "--:--" : formatTime(remaining)}
+          {nowMs === null ? "--:--" : formatTime(clockRemaining)}
         </span>
         {/* The pace reminder is not shown in Iwo CBT Center tests. */}
         {!iwo && (
