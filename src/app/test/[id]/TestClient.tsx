@@ -126,8 +126,17 @@ export function TestClient({
 
   return (
     <main className="mx-auto flex max-w-2xl flex-col gap-4 p-4">
-      <div className="sticky top-0 z-10 flex items-center justify-between rounded-lg bg-white/95 p-3 shadow">
-        <span className={`font-mono text-3xl font-bold ${lowTime ? "text-red-600" : ""}`}>
+      <div className="sticky top-0 z-10 flex items-center justify-between gap-3 rounded-lg bg-white p-3 text-zinc-900 shadow">
+        {/* Timer block: dark normally, amber under 5 minutes, pulsing red under 1 minute. */}
+        <span
+          className={`rounded-lg px-4 py-2 font-mono text-4xl font-bold sm:text-5xl ${
+            lowTime
+              ? "animate-pulse bg-red-600 text-white"
+              : nowMs !== null && remaining <= 300
+                ? "bg-amber-400 text-zinc-900"
+                : "bg-zinc-900 text-white"
+          }`}
+        >
           {nowMs === null ? "--:--" : formatTime(remaining)}
         </span>
         <span className={`text-sm ${behindPace ? "text-red-600" : "text-zinc-600"}`}>
@@ -167,8 +176,8 @@ export function TestClient({
                 type="button"
                 disabled={timeUp || submitting}
                 onClick={() => choose(question, i)}
-                className={`flex items-start gap-3 rounded-lg border p-3 text-left ${
-                  selected ? "border-green-700 bg-green-50" : "hover:bg-zinc-50"
+                className={`flex items-start gap-3 rounded-lg border p-3 text-left text-zinc-900 ${
+                  selected ? "border-green-700 bg-green-100 font-semibold" : "bg-white hover:bg-zinc-50"
                 } disabled:opacity-60`}
               >
                 <span className="font-bold">{LETTERS[i]}.</span>
