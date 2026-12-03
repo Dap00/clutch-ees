@@ -12,7 +12,7 @@ export default async function TestPage({ params }: { params: Promise<{ id: strin
 
   const { data: attempt } = await supabase
     .from("attempts")
-    .select("id, started_at, submitted_at, time_limit_seconds, question_ids")
+    .select("id, started_at, submitted_at, time_limit_seconds, question_ids, iwo_center")
     .eq("id", id)
     .single();
 
@@ -71,6 +71,7 @@ export default async function TestPage({ params }: { params: Promise<{ id: strin
       timeLimitSeconds={attempt.time_limit_seconds}
       questions={ordered}
       initialAnswers={initialAnswers}
+      iwo={attempt.iwo_center === true}
     />
   );
 }

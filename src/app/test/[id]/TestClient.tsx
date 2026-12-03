@@ -18,9 +18,11 @@ type Props = {
   timeLimitSeconds: number;
   questions: Question[];
   initialAnswers: Record<string, number[]>;
+  iwo: boolean;
 };
 
 const LETTERS = ["A", "B", "C", "D", "E", "F"];
+const IWO_PAGE_SIZE = 5;
 
 function formatTime(totalSeconds: number) {
   const s = Math.max(0, Math.ceil(totalSeconds));
@@ -35,12 +37,14 @@ export function TestClient({
   timeLimitSeconds,
   questions,
   initialAnswers,
+  iwo,
 }: Props) {
   const startMs = new Date(startedAt).getTime();
   const serverMs = new Date(serverNow).getTime();
 
   const [nowMs, setNowMs] = useState<number | null>(null);
   const [answers, setAnswers] = useState<Record<string, number[]>>(initialAnswers);
+  // Index of the question the user is on. In Iwo mode, the page holds the 5 questions around it.
   const [current, setCurrent] = useState(0);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -86,14 +90,14 @@ export function TestClient({
 
   function choose(question: Question, index: number) {
     if (timeUp || submitting) return;
-    const current = answers[question.id] ?? [];
+    const currentPicks = answers[question.id] ?? [];
     // One-answer questions replace the choice. Two-answer questions toggle each option.
     const next =
       question.answerCount === 1
         ? [index]
-        : current.includes(index)
-          ? current.filter((i) => i !== index)
-          : [...current, index];
+        : currentPicks.includes(index)
+          ? currentPicks.filter((i) => i !== index)
+          : [...currentPicks, index];
     setAnswers((prev) => ({ ...prev, [question.id]: next }));
     saveAnswer(attemptId, question.id, next).then((res) => {
       setSaveError(res.error ?? null);
@@ -101,7 +105,17 @@ export function TestClient({
   }
 
   const total = questions.length;
-  const question = questions[current];
+  const pageSize = iwo ? IWO_PAGE_SIZE : 1;
+  const pageCount = Math.max(1, Math.ceil(total / pageSize));
+  const page = Math.floor(current / pageSize);
+  const firstIndex = page * pageSize;
+  const pageQuestions = questions.slice(firstIndex, firstIndex + pageSize);
+
+  function goToPage(next: number) {
+    const clamped = Math.max(0, Math.min(pageCount - 1, next));
+    setCurrent(clamped * pageSize);
+  }
+
   // Pace is worked out from this test's own length, so it stays right whatever time was chosen.
   const secondsPerQuestion = total ? timeLimitSeconds / total : 14;
   const onPaceQuestion = Math.min(total, Math.floor(elapsed / secondsPerQuestion) + 1);
@@ -114,84 +128,41 @@ export function TestClient({
 
   function toggleStrike(questionId: string, index: number) {
     setStruck((prev) => {
-      const current = prev[questionId] ?? [];
-      const next = current.includes(index)
-        ? current.filter((i) => i !== index)
-        : [...current, index];
+      const currentStruck = prev[questionId] ?? [];
+      const next = currentStruck.includes(index)
+        ? currentStruck.filter((i) => i !== index)
+        : [...currentStruck, index];
       return { ...prev, [questionId]: next };
     });
   }
 
-  // Keyboard: 1 to 6 pick an option, left and right arrows move between questions.
+  // Keyboard: arrows move between pages. In normal tests, 1 to 6 also pick an option.
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
-      const q = questions[current];
-      if (!q) return;
-      if (e.key === "ArrowLeft") setCurrent((c) => Math.max(0, c - 1));
-      else if (e.key === "ArrowRight") setCurrent((c) => Math.min(questions.length - 1, c + 1));
-      else if (/^[1-6]$/.test(e.key) && Number(e.key) <= q.options.length) choose(q, Number(e.key) - 1);
+      if (total === 0) return;
+      if (e.key === "ArrowLeft") goToPage(page - 1);
+      else if (e.key === "ArrowRight") goToPage(page + 1);
+      else if (!iwo && /^[1-6]$/.test(e.key)) {
+        const q = questions[current];
+        if (q && Number(e.key) <= q.options.length) choose(q, Number(e.key) - 1);
+      }
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   });
 
-  if (total === 0 || !question) {
+  if (total === 0 || pageQuestions.length === 0) {
     return <p className="p-6">This test has no questions.</p>;
   }
 
-  return (
-    <main className="mx-auto flex max-w-2xl flex-col gap-4 p-4">
-      <div className="sticky top-0 z-10 flex items-center justify-between gap-3 rounded-lg bg-white p-3 text-zinc-900 shadow">
-        {/* Timer block: dark normally, amber under 5 minutes, pulsing red under 1 minute. */}
-        <span
-          className={`rounded-lg px-4 py-2 font-mono text-4xl font-bold sm:text-5xl ${
-            lowTime
-              ? "animate-pulse bg-red-600 text-white"
-              : nowMs !== null && remaining <= 300
-                ? "bg-amber-400 text-zinc-900"
-                : "bg-zinc-900 text-white"
-          }`}
-        >
-          {nowMs === null ? "--:--" : formatTime(remaining)}
-        </span>
-        <span className={`text-sm ${behindPace ? "text-red-600" : "text-zinc-600"}`}>
-          {behindPace
-            ? `Behind pace. You should be on Q${onPaceQuestion}.`
-            : `On pace (Q${onPaceQuestion} by now)`}
-        </span>
-      </div>
-
-      {(timeUp || submitting) && (
-        <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
-          {timeUp ? "Time is up. Submitting..." : "Submitting..."}
-        </p>
-      )}
-      {saveError && (
-        <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
-          Your last answer was not saved ({saveError}). Check your connection, then pick it again.
-        </p>
-      )}
-
-      <section
-        className="flex flex-col gap-4 rounded-lg border bg-white p-5"
-        onTouchStart={(e) => {
-          touchStartX.current = e.touches[0].clientX;
-        }}
-        onTouchEnd={(e) => {
-          if (touchStartX.current === null) return;
-          const dx = e.changedTouches[0].clientX - touchStartX.current;
-          touchStartX.current = null;
-          // Swipe left for next, right for previous, on phones.
-          if (Math.abs(dx) < 60) return;
-          if (dx < 0) setCurrent((c) => Math.min(total - 1, c + 1));
-          else setCurrent((c) => Math.max(0, c - 1));
-        }}
-      >
+  function renderQuestion(question: Question, index: number) {
+    return (
+      <section key={question.id} className="flex flex-col gap-4 rounded-lg border bg-white p-5">
         <p className="text-sm text-zinc-500">
-          Question {current + 1} of {total} · {question.subject}
+          Question {index + 1} of {total} · {question.subject}
         </p>
         <p className="text-lg font-medium">{question.body}</p>
 
@@ -241,20 +212,81 @@ export function TestClient({
           {flagged[question.id] ? "Flagged for review ⚑" : "Flag for review"}
         </button>
       </section>
+    );
+  }
 
-      <div className="flex justify-between">
+  return (
+    <main className="mx-auto flex max-w-2xl flex-col gap-4 p-4">
+      <div className="sticky top-0 z-10 flex items-center justify-between gap-3 rounded-lg bg-white p-3 text-zinc-900 shadow">
+        {/* Timer block: dark normally, amber under 5 minutes, pulsing red under 1 minute. */}
+        <span
+          className={`rounded-lg px-4 py-2 font-mono text-4xl font-bold sm:text-5xl ${
+            lowTime
+              ? "animate-pulse bg-red-600 text-white"
+              : nowMs !== null && remaining <= 300
+                ? "bg-amber-400 text-zinc-900"
+                : "bg-zinc-900 text-white"
+          }`}
+        >
+          {nowMs === null ? "--:--" : formatTime(remaining)}
+        </span>
+        {/* The pace reminder is not shown in Iwo CBT Center tests. */}
+        {!iwo && (
+          <span className={`text-sm ${behindPace ? "text-red-600" : "text-zinc-600"}`}>
+            {behindPace
+              ? `Behind pace. You should be on Q${onPaceQuestion}.`
+              : `On pace (Q${onPaceQuestion} by now)`}
+          </span>
+        )}
+      </div>
+
+      {(timeUp || submitting) && (
+        <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
+          {timeUp ? "Time is up. Submitting..." : "Submitting..."}
+        </p>
+      )}
+      {saveError && (
+        <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
+          Your last answer was not saved ({saveError}). Check your connection, then pick it again.
+        </p>
+      )}
+
+      <div
+        className="flex flex-col gap-4"
+        onTouchStart={(e) => {
+          touchStartX.current = e.touches[0].clientX;
+        }}
+        onTouchEnd={(e) => {
+          if (touchStartX.current === null) return;
+          const dx = e.changedTouches[0].clientX - touchStartX.current;
+          touchStartX.current = null;
+          // Swipe left for next page, right for previous, on phones.
+          if (Math.abs(dx) < 60) return;
+          if (dx < 0) goToPage(page + 1);
+          else goToPage(page - 1);
+        }}
+      >
+        {pageQuestions.map((q, i) => renderQuestion(q, firstIndex + i))}
+      </div>
+
+      <div className="flex items-center justify-between gap-3">
         <button
           type="button"
-          onClick={() => setCurrent((c) => Math.max(0, c - 1))}
-          disabled={current === 0}
+          onClick={() => goToPage(page - 1)}
+          disabled={page === 0}
           className="rounded-lg border px-4 py-2 disabled:opacity-40"
         >
           Previous
         </button>
+        {iwo && (
+          <span className="text-sm text-zinc-600">
+            Page {page + 1} of {pageCount}
+          </span>
+        )}
         <button
           type="button"
-          onClick={() => setCurrent((c) => Math.min(total - 1, c + 1))}
-          disabled={current === total - 1}
+          onClick={() => goToPage(page + 1)}
+          disabled={page >= pageCount - 1}
           className="rounded-lg border px-4 py-2 disabled:opacity-40"
         >
           Next
@@ -264,13 +296,14 @@ export function TestClient({
       <div className="grid grid-cols-6 gap-2 sm:grid-cols-10">
         {questions.map((q, i) => {
           const answered = (answers[q.id]?.length ?? 0) > 0;
+          const onThisPage = i >= firstIndex && i < firstIndex + pageSize;
           return (
             <button
               key={q.id}
               type="button"
               onClick={() => setCurrent(i)}
               className={`relative rounded border py-2 text-sm ${
-                i === current ? "border-zinc-900 font-bold" : "border-zinc-200"
+                onThisPage ? "border-zinc-900 font-bold" : "border-zinc-200"
               } ${answered ? "bg-green-100" : "bg-zinc-50"}`}
             >
               {i + 1}

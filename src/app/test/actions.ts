@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import {
+  IWO_SECONDS_PER_MINUTE,
   TEST_GRACE_SECONDS,
   TEST_MAX_MINUTES,
   TEST_MIN_MINUTES,
@@ -30,24 +31,27 @@ export async function startTest(formData: FormData) {
   if (!user) redirect("/login");
 
   const subject = String(formData.get("subject") ?? "all");
+  const iwo = formData.get("center") === "iwo";
+  const backTo = iwo ? "/iwo" : "/test";
   const minutes = Number(formData.get("minutes"));
   if (!Number.isInteger(minutes) || minutes < TEST_MIN_MINUTES || minutes > TEST_MAX_MINUTES) {
     redirect(
-      `/test?error=${encodeURIComponent(
+      `${backTo}?error=${encodeURIComponent(
         `Choose between ${TEST_MIN_MINUTES} and ${TEST_MAX_MINUTES} minutes.`
       )}`
     );
   }
-  const timeLimitSeconds = minutes * 60;
-  const wantedQuestions = questionCountFor(timeLimitSeconds);
+  // Question count follows the minutes shown on the clock. Iwo tests run each minute as 30 real seconds.
+  const wantedQuestions = questionCountFor(minutes * 60);
+  const timeLimitSeconds = iwo ? minutes * IWO_SECONDS_PER_MINUTE : minutes * 60;
 
   let query = supabase.from("questions_public").select("id");
   if (subject !== "all") query = query.eq("subject", subject);
   const { data: pool, error } = await query.limit(1000);
 
-  if (error) redirect(`/test?error=${encodeURIComponent(error.message)}`);
+  if (error) redirect(`${backTo}?error=${encodeURIComponent(error.message)}`);
   if (!pool || pool.length === 0) {
-    redirect(`/test?error=${encodeURIComponent("No questions available for that choice.")}`);
+    redirect(`${backTo}?error=${encodeURIComponent("No questions available for that choice.")}`);
   }
 
   const questionIds = shuffle(pool.map((q) => q.id)).slice(0, wantedQuestions);
@@ -61,12 +65,13 @@ export async function startTest(formData: FormData) {
       time_limit_seconds: timeLimitSeconds,
       total: questionIds.length,
       question_ids: questionIds,
+      iwo_center: iwo,
     })
     .select("id")
     .single();
 
   if (insertError || !attempt) {
-    redirect(`/test?error=${encodeURIComponent(insertError?.message ?? "Could not start the test.")}`);
+    redirect(`${backTo}?error=${encodeURIComponent(insertError?.message ?? "Could not start the test.")}`);
   }
 
   redirect(`/test/${attempt.id}`);
