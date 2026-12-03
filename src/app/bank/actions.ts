@@ -5,14 +5,13 @@ import { createClient } from "@/lib/supabase/server";
 import { parseQuestions } from "@/lib/questions/parse";
 import { normaliseCorrect, parseLetters, questionKey } from "@/lib/questions/grade";
 
-// Only admins can change the bank. The database enforces this too; this check gives a clear redirect.
-async function requireAdmin() {
+// Any signed-in user can use the bank. Non-admins only change questions they added; the database enforces this too.
+async function requireUser() {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/login");
-  const { data: isAdmin } = await supabase.rpc("is_admin");
-  if (!isAdmin) redirect("/dashboard");
-  return supabase;
+  const { data: admin } = await supabase.rpc("is_admin");
+  return { supabase, userId: user.id, admin: admin === true };
 }
 
 // Every question already in the bank, as duplicate-check keys. Paged, so large banks load fully.
@@ -31,7 +30,7 @@ function fail(id: string, message: string): never {
 }
 
 export async function importQuestions(formData: FormData) {
-  const supabase = await requireAdmin();
+  const { supabase, userId } = await requireUser();
 
   const format = String(formData.get("format") ?? "text");
   const content = String(formData.get("content") ?? "");
@@ -67,7 +66,6 @@ export async function importQuestions(formData: FormData) {
     redirect(`/bank?error=${encodeURIComponent(`All ${rows.length} question(s) were already in the bank.`)}`);
   }
 
-  const { data: { user } } = await supabase.auth.getUser();
   const records = fresh.map((r) => ({
     subject: r.subject || subject,
     year: r.year ?? defaultYear,
@@ -76,7 +74,7 @@ export async function importQuestions(formData: FormData) {
     correct_index: r.correct_indices[0],
     correct_indices: r.correct_indices,
     explanation: r.explanation ?? null,
-    created_by: user?.id ?? null,
+    created_by: userId,
   }));
 
   for (let i = 0; i < records.length; i += 100) {
@@ -90,7 +88,7 @@ export async function importQuestions(formData: FormData) {
 }
 
 export async function updateQuestion(formData: FormData) {
-  const supabase = await requireAdmin();
+  const { supabase, userId, admin } = await requireUser();
 
   const id = String(formData.get("id") ?? "");
   const body = String(formData.get("body") ?? "").trim();
@@ -112,7 +110,7 @@ export async function updateQuestion(formData: FormData) {
     fail(id, "The answer must be letters that match the options, such as B or A, C.");
   }
 
-  const { error } = await supabase
+  let query = supabase
     .from("questions")
     .update({
       subject,
@@ -124,16 +122,20 @@ export async function updateQuestion(formData: FormData) {
       explanation,
     })
     .eq("id", id);
+  if (!admin) query = query.eq("created_by", userId);
+  const { error } = await query;
 
   if (error) fail(id, error.message);
   redirect("/bank?updated=1");
 }
 
 export async function deleteQuestion(formData: FormData) {
-  const supabase = await requireAdmin();
+  const { supabase, userId, admin } = await requireUser();
 
   const id = String(formData.get("id") ?? "");
-  const { error } = await supabase.from("questions").delete().eq("id", id);
+  let query = supabase.from("questions").delete().eq("id", id);
+  if (!admin) query = query.eq("created_by", userId);
+  const { error } = await query;
 
   if (error) redirect(`/bank?error=${encodeURIComponent(error.message)}`);
   redirect("/bank?deleted=1");

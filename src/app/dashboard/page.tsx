@@ -58,18 +58,18 @@ export default async function DashboardPage() {
   const firstName = ((user.user_metadata?.full_name as string | undefined) ?? user.email ?? "there")
     .split(" ")[0];
 
-  const cards = isAdmin
-    ? [
-        ...ACTIONS,
-        {
-          href: "/bank",
-          title: "Question bank",
-          body: "Admins only. Add, search, edit and delete questions.",
-          style: "border-2 border-dashed border-green-600 bg-white text-zinc-900 hover:border-solid",
-          sub: "text-zinc-500",
-        },
-      ]
-    : ACTIONS;
+  const cards = [
+    ...ACTIONS,
+    {
+      href: "/bank",
+      title: "Question bank",
+      body: isAdmin
+        ? "Add, search, edit and delete any question."
+        : "Add questions and edit the ones you added.",
+      style: "border-2 border-dashed border-green-600 bg-white text-zinc-900 hover:border-solid",
+      sub: "text-zinc-500",
+    },
+  ];
 
   return (
     <main className="min-h-screen bg-zinc-100 text-zinc-900">

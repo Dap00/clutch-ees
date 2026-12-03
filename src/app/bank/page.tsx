@@ -35,24 +35,17 @@ export default async function BankPage({ searchParams }: { searchParams: SearchP
   if (!user) redirect("/login");
 
   const { data: isAdmin } = await supabase.rpc("is_admin");
-  if (!isAdmin) {
-    return (
-      <main className="mx-auto flex max-w-md flex-col gap-4 p-6">
-        <h1 className="text-2xl font-bold">Question bank</h1>
-        <p className="text-zinc-600">
-          The question bank is for admins only. You can still take tests and practice from the dashboard.
-        </p>
-        <a href="/dashboard" className="underline">Back to dashboard</a>
-      </main>
-    );
-  }
 
-  const { data: subjectRows } = await supabase.from("questions").select("subject").limit(1000);
+  // Non-admins only see the questions they added. Admins see the whole bank.
+  let subjectQuery = supabase.from("questions").select("subject").limit(1000);
+  if (!isAdmin) subjectQuery = subjectQuery.eq("created_by", user.id);
+  const { data: subjectRows } = await subjectQuery;
   const subjects = [...new Set((subjectRows ?? []).map((r) => r.subject))].sort();
 
   let query = supabase
     .from("questions")
     .select("id, subject, year, body, options, correct_indices, created_by");
+  if (!isAdmin) query = query.eq("created_by", user.id);
   if (params.subject) query = query.eq("subject", params.subject);
   if (params.year && Number.isInteger(Number(params.year))) query = query.eq("year", Number(params.year));
   if (params.q?.trim()) {
@@ -69,6 +62,12 @@ export default async function BankPage({ searchParams }: { searchParams: SearchP
         <h1 className="text-3xl font-bold">Question bank</h1>
         <a href="/dashboard" className="text-sm text-zinc-600 underline">Back to dashboard</a>
       </div>
+
+      <p className="text-sm text-zinc-600">
+        {isAdmin
+          ? "You are an admin, so you can see and edit every question."
+          : "You see the questions you have added. You can edit or delete only those."}
+      </p>
 
       {params.imported && (
         <p className="rounded-lg bg-green-50 p-4 text-sm text-green-700">
@@ -172,7 +171,7 @@ export default async function BankPage({ searchParams }: { searchParams: SearchP
                 {correct.length > 1 ? "Answers" : "Answer"}:{" "}
                 {correct.map((i) => `${String.fromCharCode(65 + i)}. ${q.options[i]}`).join(" · ")}
               </p>
-              {q.created_by === user.id && (
+              {(isAdmin || q.created_by === user.id) && (
                 <a href={`/bank/${q.id}`} className="mt-2 inline-block text-sm underline">
                   Edit
                 </a>

@@ -8,7 +8,7 @@ export const instant = false;
 
 type SearchParams = Promise<{ error?: string }>;
 
-// Only admins can see questions here. The database hides them from everyone else.
+// Users can open questions they added. Admins can open any question. The database enforces this.
 export default async function EditQuestionPage({
   params,
   searchParams,

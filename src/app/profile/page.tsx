@@ -30,7 +30,6 @@ export default async function ProfilePage({ searchParams }: { searchParams: Sear
     .select("display_name, show_on_leaderboard")
     .eq("user_id", user.id)
     .maybeSingle();
-  const { data: isAdmin } = await supabase.rpc("is_admin");
 
   const googleName = (user.user_metadata?.full_name as string | undefined)?.trim() ?? "";
   const name: string = profile?.display_name || googleName || user.email || "Player";
@@ -97,7 +96,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Sear
           <NavRow href="/history" label="My results and history" />
           <NavRow href="/review" label="Review mistakes" />
           <NavRow href="/leaderboard" label="Leaderboard" />
-          {isAdmin && <NavRow href="/bank" label="Question bank (admins)" />}
+          <NavRow href="/bank" label="Question bank" />
           <div className="flex items-center justify-between border-t p-4">
             <span className="font-medium">Invite friends</span>
             <CopyInviteButton />
