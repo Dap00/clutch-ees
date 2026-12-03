@@ -3,33 +3,93 @@ import { redirect } from "next/navigation";
 
 export const instant = false;
 
+const ACTIONS = [
+  {
+    href: "/test",
+    title: "Start a timed test",
+    body: "Choose your minutes and subject. Questions scale with time.",
+    style: "bg-green-600 text-white hover:bg-green-500",
+    sub: "text-green-100",
+  },
+  {
+    href: "/practice",
+    title: "Practice",
+    body: "No clock. Get instant feedback and the explanation.",
+    style: "bg-zinc-950 text-white hover:bg-zinc-800",
+    sub: "text-zinc-400",
+  },
+  {
+    href: "/review",
+    title: "Review mistakes",
+    body: "Every question you've missed, with the right answer.",
+    style: "border bg-white text-zinc-900 hover:border-zinc-400",
+    sub: "text-zinc-500",
+  },
+  {
+    href: "/history",
+    title: "History",
+    body: "Your past tests and sessions, with scores and time used.",
+    style: "border bg-white text-zinc-900 hover:border-zinc-400",
+    sub: "text-zinc-500",
+  },
+  {
+    href: "/leaderboard",
+    title: "Leaderboard",
+    body: "See where you rank among everyone using the app.",
+    style: "border bg-white text-zinc-900 hover:border-zinc-400",
+    sub: "text-zinc-500",
+  },
+  {
+    href: "/bank",
+    title: "Question bank",
+    body: "Add, search, edit and delete the questions you've added.",
+    style: "border bg-white text-zinc-900 hover:border-zinc-400",
+    sub: "text-zinc-500",
+  },
+];
+
 export default async function DashboardPage() {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
+  const firstName = ((user.user_metadata?.full_name as string | undefined) ?? user.email ?? "there")
+    .split(" ")[0];
+
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center gap-4 p-6">
-      <h1 className="text-3xl font-bold">Welcome, {user.user_metadata?.full_name ?? user.email}</h1>
-      <p className="text-zinc-600">Tests and practice will appear here in the next steps.</p>
-      <a href="/test" className="rounded-lg bg-green-700 px-6 py-3 text-white hover:bg-green-600">
-        Start a test
-      </a>
-      <a href="/practice" className="rounded-lg bg-zinc-900 px-6 py-3 text-white hover:bg-zinc-700">
-        Practice
-      </a>
-      <a href="/bank" className="rounded-lg bg-zinc-900 px-6 py-3 text-white hover:bg-zinc-700">
-        Question bank
-      </a>
-      <a href="/history" className="rounded-lg border px-6 py-3">
-        History
-      </a>
-      <a href="/review" className="rounded-lg border px-6 py-3">
-        Review mistakes
-      </a>
-      <a href="/leaderboard" className="rounded-lg border px-6 py-3">
-        Leaderboard
-      </a>
+    <main className="min-h-screen bg-zinc-100 text-zinc-900">
+      <div className="mx-auto flex max-w-5xl flex-col gap-10 px-6 py-10">
+        <header className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <span className="grid h-11 w-11 place-items-center rounded-xl bg-green-600 font-extrabold text-white">CE</span>
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-widest text-zinc-500">Clutch Ees</p>
+              <h1 className="text-3xl font-black tracking-tight">Hey, {firstName}</h1>
+            </div>
+          </div>
+          <a href="/bank" className="text-sm font-semibold text-zinc-600 underline-offset-4 hover:underline">
+            Question bank
+          </a>
+        </header>
+
+        <p className="max-w-xl text-lg text-zinc-600">
+          What do you want to work on today? A timed test sharpens your pace. Practice builds accuracy.
+        </p>
+
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {ACTIONS.map((a) => (
+            <a
+              key={a.href}
+              href={a.href}
+              className={`group flex flex-col gap-3 rounded-2xl p-6 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md ${a.style}`}
+            >
+              <span className="text-xl font-bold">{a.title}</span>
+              <span className={`text-sm leading-relaxed ${a.sub}`}>{a.body}</span>
+              <span className="mt-auto pt-4 text-sm font-semibold opacity-70 group-hover:opacity-100">Open →</span>
+            </a>
+          ))}
+        </div>
+      </div>
     </main>
   );
 }
