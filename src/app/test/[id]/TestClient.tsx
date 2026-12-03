@@ -45,6 +45,10 @@ export function TestClient({
   const [saveError, setSaveError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const submittedRef = useRef(false);
+  // Flags and crossed-out options live on this screen only, so they clear on refresh.
+  const [flagged, setFlagged] = useState<Record<string, boolean>>({});
+  const [struck, setStruck] = useState<Record<string, number[]>>({});
+  const touchStartX = useRef<number | null>(null);
 
   // Count down using the server's clock, so a wrong time on the phone doesn't affect the test.
   useEffect(() => {
@@ -104,6 +108,20 @@ export function TestClient({
   const behindPace = current + 1 < onPaceQuestion;
   const lowTime = remaining <= 60 && nowMs !== null;
 
+  function toggleFlag(questionId: string) {
+    setFlagged((prev) => ({ ...prev, [questionId]: !prev[questionId] }));
+  }
+
+  function toggleStrike(questionId: string, index: number) {
+    setStruck((prev) => {
+      const current = prev[questionId] ?? [];
+      const next = current.includes(index)
+        ? current.filter((i) => i !== index)
+        : [...current, index];
+      return { ...prev, [questionId]: next };
+    });
+  }
+
   // Keyboard: 1 to 6 pick an option, left and right arrows move between questions.
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -157,7 +175,21 @@ export function TestClient({
         </p>
       )}
 
-      <section className="flex flex-col gap-4 rounded-lg border p-5">
+      <section
+        className="flex flex-col gap-4 rounded-lg border bg-white p-5"
+        onTouchStart={(e) => {
+          touchStartX.current = e.touches[0].clientX;
+        }}
+        onTouchEnd={(e) => {
+          if (touchStartX.current === null) return;
+          const dx = e.changedTouches[0].clientX - touchStartX.current;
+          touchStartX.current = null;
+          // Swipe left for next, right for previous, on phones.
+          if (Math.abs(dx) < 60) return;
+          if (dx < 0) setCurrent((c) => Math.min(total - 1, c + 1));
+          else setCurrent((c) => Math.max(0, c - 1));
+        }}
+      >
         <p className="text-sm text-zinc-500">
           Question {current + 1} of {total} · {question.subject}
         </p>
@@ -170,22 +202,44 @@ export function TestClient({
         <div className="flex flex-col gap-2">
           {question.options.map((option, i) => {
             const selected = answers[question.id]?.includes(i) ?? false;
+            const crossedOut = struck[question.id]?.includes(i) ?? false;
             return (
-              <button
-                key={i}
-                type="button"
-                disabled={timeUp || submitting}
-                onClick={() => choose(question, i)}
-                className={`flex items-start gap-3 rounded-lg border p-3 text-left text-zinc-900 ${
-                  selected ? "border-green-700 bg-green-100 font-semibold" : "bg-white hover:bg-zinc-50"
-                } disabled:opacity-60`}
-              >
-                <span className="font-bold">{LETTERS[i]}.</span>
-                <span>{option}</span>
-              </button>
+              <div key={i} className="flex items-stretch gap-2">
+                <button
+                  type="button"
+                  disabled={timeUp || submitting}
+                  onClick={() => choose(question, i)}
+                  className={`flex flex-1 items-start gap-3 rounded-lg border p-3 text-left text-zinc-900 ${
+                    selected ? "border-green-700 bg-green-100 font-semibold" : "bg-white hover:bg-zinc-50"
+                  } disabled:opacity-60`}
+                >
+                  <span className="font-bold">{LETTERS[i]}.</span>
+                  <span className={crossedOut ? "text-zinc-400 line-through" : ""}>{option}</span>
+                </button>
+                <button
+                  type="button"
+                  aria-label={crossedOut ? "Restore option" : "Cross out option"}
+                  onClick={() => toggleStrike(question.id, i)}
+                  className={`rounded-lg border px-3 text-sm font-bold ${
+                    crossedOut ? "bg-zinc-900 text-white" : "bg-white text-zinc-500 hover:bg-zinc-50"
+                  }`}
+                >
+                  ✕
+                </button>
+              </div>
             );
           })}
         </div>
+
+        <button
+          type="button"
+          onClick={() => toggleFlag(question.id)}
+          className={`self-start rounded-lg border px-4 py-2 text-sm font-semibold ${
+            flagged[question.id] ? "border-amber-500 bg-amber-100 text-amber-900" : "bg-white text-zinc-700"
+          }`}
+        >
+          {flagged[question.id] ? "Flagged for review ⚑" : "Flag for review"}
+        </button>
       </section>
 
       <div className="flex justify-between">
@@ -215,15 +269,14 @@ export function TestClient({
               key={q.id}
               type="button"
               onClick={() => setCurrent(i)}
-              className={`rounded border py-2 text-sm ${
-                i === current
-                  ? "border-zinc-900 font-bold"
-                  : answered
-                    ? "bg-green-100"
-                    : "bg-zinc-50"
-              }`}
+              className={`relative rounded border py-2 text-sm ${
+                i === current ? "border-zinc-900 font-bold" : "border-zinc-200"
+              } ${answered ? "bg-green-100" : "bg-zinc-50"}`}
             >
               {i + 1}
+              {flagged[q.id] && (
+                <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-amber-500" />
+              )}
             </button>
           );
         })}
