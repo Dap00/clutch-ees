@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
+import { ThemeToggle } from "@/components/ThemeToggle";
 
 export const instant = false;
 
@@ -82,6 +83,7 @@ export default async function DashboardPage() {
               <h1 className="text-3xl font-black tracking-tight">Hey, {firstName}</h1>
             </div>
           </div>
+          <ThemeToggle />
         </header>
 
         <p className="max-w-xl text-lg text-zinc-600">
