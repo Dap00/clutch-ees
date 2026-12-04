@@ -26,7 +26,7 @@ export async function startPractice(formData: FormData) {
     redirect(`/practice?error=${encodeURIComponent("Choose a session size from the list.")}`);
   }
 
-  let query = supabase.from("questions_public").select("id");
+  let query = createAdminClient().from("questions_public").select("id");
   if (subject !== "all") query = query.eq("subject", subject);
   const { data: pool, error } = await query.limit(1000);
 

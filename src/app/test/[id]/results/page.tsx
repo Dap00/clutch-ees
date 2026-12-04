@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { formatDuration, timeUsedSeconds } from "@/lib/results/format";
 import { SubjectChart, type SubjectRow } from "./SubjectChart";
 
@@ -27,7 +28,7 @@ export default async function ResultsPage({ params }: { params: Promise<{ id: st
   const questionIds: string[] = attempt.question_ids;
   const subjectById = new Map<string, string>();
   for (let i = 0; i < questionIds.length; i += 100) {
-    const { data } = await supabase
+    const { data } = await createAdminClient()
       .from("questions_public")
       .select("id, subject")
       .in("id", questionIds.slice(i, i + 100));

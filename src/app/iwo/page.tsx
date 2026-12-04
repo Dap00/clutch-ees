@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { startTest } from "../test/actions";
 import {
   IWO_PAGE_SIZE,
@@ -19,7 +20,7 @@ export default async function IwoCenterPage({ searchParams }: { searchParams: Se
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
-  const { data: rows } = await supabase.from("questions_public").select("subject").limit(1000);
+  const { data: rows } = await createAdminClient().from("questions_public").select("subject").limit(1000);
   const subjects = [...new Set((rows ?? []).map((r) => r.subject))].sort();
 
   return (

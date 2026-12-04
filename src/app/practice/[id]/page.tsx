@@ -30,7 +30,7 @@ export default async function PracticePage({ params }: { params: Promise<{ id: s
     answer_count: number;
   }[] = [];
   for (let i = 0; i < ids.length; i += 100) {
-    const { data } = await supabase
+    const { data } = await createAdminClient()
       .from("questions_public")
       .select("id, subject, body, options, answer_count")
       .in("id", ids.slice(i, i + 100));

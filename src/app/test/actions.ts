@@ -45,7 +45,7 @@ export async function startTest(formData: FormData) {
   const wantedQuestions = questionCountFor(minutes * 60);
   const timeLimitSeconds = iwo ? minutes * IWO_SECONDS_PER_MINUTE : minutes * 60;
 
-  let query = supabase.from("questions_public").select("id");
+  let query = createAdminClient().from("questions_public").select("id");
   if (subject !== "all") query = query.eq("subject", subject);
   const { data: pool, error } = await query.limit(1000);
 
@@ -95,7 +95,7 @@ export async function saveAnswer(attemptId: string, questionId: string, selected
   }
   if (!attempt.question_ids.includes(questionId)) return { error: "Question is not in this test." };
 
-  const { data: question } = await supabase
+  const { data: question } = await createAdminClient()
     .from("questions_public")
     .select("options")
     .eq("id", questionId)

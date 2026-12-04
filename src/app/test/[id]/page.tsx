@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { TestClient } from "./TestClient";
 
 export const instant = false;
@@ -30,7 +31,7 @@ export default async function TestPage({ params }: { params: Promise<{ id: strin
     answer_count: number;
   }[] = [];
   for (let i = 0; i < ids.length; i += 100) {
-    const { data } = await supabase
+    const { data } = await createAdminClient()
       .from("questions_public")
       .select("id, subject, body, options, answer_count")
       .in("id", ids.slice(i, i + 100));
