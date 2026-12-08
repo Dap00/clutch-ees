@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { reportIssue, signOut, updateProfile } from "./actions";
@@ -20,6 +21,7 @@ function NavRow({ href, label }: { href: string; label: string }) {
 }
 
 export default async function ProfilePage({ searchParams }: { searchParams: SearchParams }) {
+  await connection();
   const params = await searchParams;
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();

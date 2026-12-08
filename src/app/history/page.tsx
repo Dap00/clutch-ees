@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { formatDuration, timeUsedSeconds } from "@/lib/results/format";
@@ -5,6 +6,7 @@ import { formatDuration, timeUsedSeconds } from "@/lib/results/format";
 export const instant = false;
 
 export default async function HistoryPage() {
+  await connection();
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/login");

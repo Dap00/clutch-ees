@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { letterFor } from "@/lib/questions/grade";
@@ -19,6 +20,7 @@ type Miss = {
 
 // Each question appears once, using your most recent wrong answer to it.
 export default async function ReviewPage({ searchParams }: { searchParams: SearchParams }) {
+  await connection();
   const params = await searchParams;
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();

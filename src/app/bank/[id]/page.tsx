@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { updateQuestion } from "../actions";
@@ -16,6 +17,7 @@ export default async function EditQuestionPage({
   params: Promise<{ id: string }>;
   searchParams: SearchParams;
 }) {
+  await connection();
   const { id } = await params;
   const sp = await searchParams;
   const supabase = await createClient();
