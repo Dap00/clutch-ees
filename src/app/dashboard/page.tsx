@@ -88,7 +88,7 @@ export default async function DashboardPage() {
           <div className="flex items-center gap-3">
             <span className="grid h-11 w-11 place-items-center rounded-xl bg-green-600 font-extrabold text-white">CE</span>
             <div>
-              <p className="text-xs font-semibold uppercase tracking-widest text-zinc-500">Clutch Ees</p>
+              <p className="text-xs font-semibold uppercase tracking-widest text-zinc-500">Clutch</p>
               <h1 className="text-3xl font-black tracking-tight">Hey, {firstName}</h1>
             </div>
           </div>

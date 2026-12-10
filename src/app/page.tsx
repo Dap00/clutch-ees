@@ -22,7 +22,7 @@ export default async function HomePage() {
       <header className="mx-auto flex w-full max-w-5xl items-center justify-between px-4 py-5">
         <div className="flex items-center gap-2.5 text-lg font-extrabold tracking-tight">
           <span className="grid h-9 w-9 place-items-center rounded-lg bg-green-600 text-white">CE</span>
-          Clutch Ees
+          Clutch
         </div>
         <a href="/login" className="text-sm font-semibold text-zinc-700 hover:text-zinc-900">
           Sign in
@@ -69,7 +69,7 @@ export default async function HomePage() {
           </div>
 
           <p className="mt-6 text-center text-xs leading-relaxed text-zinc-500">
-            By continuing, you agree to use Clutch Ees for practice and to keep your sign-in private.
+            By continuing, you agree to use Clutch for practice and to keep your sign-in private.
           </p>
 
           <p className="mt-6 text-center text-sm text-zinc-600">
@@ -82,7 +82,7 @@ export default async function HomePage() {
       </section>
 
       <footer className="bg-zinc-900 px-4 py-8 text-center text-sm text-zinc-400">
-        <p className="font-bold text-white">Clutch Ees</p>
+        <p className="font-bold text-white">Clutch</p>
         <p className="mt-1">Timed CBT practice with past questions</p>
       </footer>
     </main>

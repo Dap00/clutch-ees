@@ -18,7 +18,7 @@ function LoginContent() {
 
   return (
     <main className="flex min-h-screen flex-col items-center justify-center gap-6 p-6">
-      <h1 className="text-4xl font-bold">Clutch Ees</h1>
+      <h1 className="text-4xl font-bold">Clutch</h1>
       <p className="text-zinc-600">Timed CBT practice. Log in to start.</p>
       <button
         onClick={signInWithGoogle}

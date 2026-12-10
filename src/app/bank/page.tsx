@@ -1,4 +1,5 @@
 import { connection } from "next/server";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { importQuestions } from "./actions";
@@ -155,7 +156,7 @@ export default async function BankPage({ searchParams }: { searchParams: SearchP
           <input name="year" defaultValue={params.year ?? ""} placeholder="Year" className="rounded border p-2" />
           <div className="flex gap-2 sm:col-span-4">
             <button type="submit" className="rounded-lg bg-zinc-900 px-4 py-2 text-white">Search</button>
-            <a href="/bank" className="rounded-lg border px-4 py-2">Clear</a>
+            <Link href="/bank" className="rounded-lg border px-4 py-2">Clear</Link>
           </div>
         </form>
 

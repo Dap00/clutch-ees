@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 
 type Choice = "system" | "light" | "dark";
 
@@ -10,6 +10,14 @@ const OPTIONS: { value: Choice; label: string }[] = [
   { value: "dark", label: "Dark" },
 ];
 
+// Fired on this page when the choice changes, so the switch updates straight away.
+const CHANGE_EVENT = "clutch-theme-change";
+
+function readSaved(): Choice {
+  const saved = localStorage.getItem("theme");
+  return saved === "light" || saved === "dark" ? saved : "system";
+}
+
 function applyTheme(choice: Choice) {
   const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
   const dark = choice === "dark" || (choice === "system" && prefersDark);
@@ -17,30 +25,35 @@ function applyTheme(choice: Choice) {
   document.documentElement.style.colorScheme = dark ? "dark" : "light";
 }
 
+function subscribe(onChange: () => void) {
+  const media = window.matchMedia("(prefers-color-scheme: dark)");
+  // If the choice is System, follow changes to the device setting.
+  const onDeviceChange = () => {
+    if (readSaved() === "system") applyTheme("system");
+  };
+  window.addEventListener(CHANGE_EVENT, onChange);
+  window.addEventListener("storage", onChange);
+  media.addEventListener("change", onDeviceChange);
+  return () => {
+    window.removeEventListener(CHANGE_EVENT, onChange);
+    window.removeEventListener("storage", onChange);
+    media.removeEventListener("change", onDeviceChange);
+  };
+}
+
+const serverChoice = (): Choice => "system";
+
 export function ThemeToggle() {
-  const [choice, setChoice] = useState<Choice>("system");
+  const choice = useSyncExternalStore(subscribe, readSaved, serverChoice);
 
-  // Read the saved choice once the page is in the browser.
   useEffect(() => {
-    const saved = localStorage.getItem("theme");
-    const initial: Choice = saved === "light" || saved === "dark" ? saved : "system";
-    setChoice(initial);
-    applyTheme(initial);
-
-    // If the choice is System, follow changes to the device setting.
-    const media = window.matchMedia("(prefers-color-scheme: dark)");
-    const onChange = () => {
-      if ((localStorage.getItem("theme") ?? "system") === "system") applyTheme("system");
-    };
-    media.addEventListener("change", onChange);
-    return () => media.removeEventListener("change", onChange);
-  }, []);
+    applyTheme(choice);
+  }, [choice]);
 
   function choose(next: Choice) {
-    setChoice(next);
     if (next === "system") localStorage.removeItem("theme");
     else localStorage.setItem("theme", next);
-    applyTheme(next);
+    window.dispatchEvent(new Event(CHANGE_EVENT));
   }
 
   return (

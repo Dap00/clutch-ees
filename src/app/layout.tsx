@@ -3,7 +3,7 @@ import "./globals.css";
 import { BottomNav } from "@/components/BottomNav";
 
 export const metadata: Metadata = {
-  title: "Clutch Ees",
+  title: "Clutch",
   description: "Timed CBT practice with past questions",
 };
 

@@ -93,8 +93,7 @@ export default async function ReviewPage({ searchParams }: { searchParams: Searc
       yourPicks: wrongByQuestion.get(d.id)?.picks ?? [],
       rank: wrongByQuestion.get(d.id)?.attemptRank ?? 0,
     }))
-    .sort((a, b) => a.rank - b.rank)
-    .map(({ rank: _rank, ...m }) => m);
+    .sort((a, b) => a.rank - b.rank);
 
   const subjects = [...new Set(misses.map((m) => m.subject))].sort();
   const visible = params.subject ? misses.filter((m) => m.subject === params.subject) : misses;

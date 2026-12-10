@@ -1,4 +1,5 @@
 import { connection } from "next/server";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { updateQuestion } from "../actions";
@@ -38,7 +39,7 @@ export default async function EditQuestionPage({
     <main className="mx-auto flex max-w-2xl flex-col gap-6 p-6">
       <div className="flex items-center justify-between">
         <h1 className="text-3xl font-bold">Edit question</h1>
-        <a href="/bank" className="text-sm text-zinc-600 underline">Back to question bank</a>
+        <Link href="/bank" className="text-sm text-zinc-600 underline">Back to question bank</Link>
       </div>
 
       {sp.error && <p className="rounded-lg bg-red-50 p-4 text-sm text-red-700">{sp.error}</p>}
