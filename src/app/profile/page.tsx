@@ -1,12 +1,13 @@
 import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { reportIssue, signOut, updateProfile } from "./actions";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { removeApiKey, reportIssue, saveApiKey, signOut, updateProfile } from "./actions";
 import { CopyInviteButton } from "./CopyInviteButton";
 
 export const instant = false;
 
-type SearchParams = Promise<{ saved?: string; reported?: string; error?: string }>;
+type SearchParams = Promise<{ saved?: string; reported?: string; error?: string; key?: string }>;
 
 function NavRow({ href, label }: { href: string; label: string }) {
   return (
@@ -32,6 +33,14 @@ export default async function ProfilePage({ searchParams }: { searchParams: Sear
     .select("display_name, show_on_leaderboard")
     .eq("user_id", user.id)
     .maybeSingle();
+
+  // Only the server reads this table. The page shows whether a key is saved, never the key itself.
+  const { data: keyRow } = await createAdminClient()
+    .from("user_api_keys")
+    .select("user_id")
+    .eq("user_id", user.id)
+    .maybeSingle();
+  const hasKey = Boolean(keyRow);
 
   const googleName = (user.user_metadata?.full_name as string | undefined)?.trim() ?? "";
   const name: string = profile?.display_name || googleName || user.email || "Player";
@@ -59,6 +68,36 @@ export default async function ProfilePage({ searchParams }: { searchParams: Sear
           <p className="rounded-xl bg-green-50 p-3 text-sm text-green-800">Thanks. Your report was sent.</p>
         )}
         {params.error && <p className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{params.error}</p>}
+        {params.key === "saved" && <p className="rounded-xl bg-green-50 p-3 text-sm text-green-800">Your API key was saved.</p>}
+        {params.key === "removed" && <p className="rounded-xl bg-green-50 p-3 text-sm text-green-800">Your API key was removed.</p>}
+
+        <section className="flex flex-col gap-3 rounded-2xl bg-white p-5 shadow-sm">
+          <h2 className="font-bold">Your Anthropic API key</h2>
+          <p className="text-sm text-zinc-600">
+            Clutch uses your own key to turn your lecture PDFs into questions, so you pay Anthropic directly for that use.
+            {hasKey ? " A key is saved." : " No key is saved yet."}
+          </p>
+          <form action={saveApiKey} className="flex flex-col gap-3">
+            <input
+              name="api_key"
+              type="password"
+              autoComplete="off"
+              required
+              placeholder="sk-ant-..."
+              className="rounded-xl border p-3"
+            />
+            <button type="submit" className="rounded-xl bg-green-700 px-5 py-3 font-bold text-white hover:bg-green-600">
+              {hasKey ? "Replace key" : "Save key"}
+            </button>
+          </form>
+          {hasKey && (
+            <form action={removeApiKey}>
+              <button type="submit" className="w-full rounded-xl border px-5 py-3 font-semibold text-red-600 hover:bg-red-50">
+                Remove key
+              </button>
+            </form>
+          )}
+        </section>
 
         <section className="flex flex-col gap-4 rounded-2xl bg-white p-5 shadow-sm">
           <h2 className="font-bold">Profile details</h2>

@@ -1,4 +1,4 @@
--- Clutch Ees schema. Run once in Supabase: SQL Editor -> New query -> paste -> Run.
+-- Clutch schema. Run once in Supabase: SQL Editor -> New query -> paste -> Run.
 
 -- Shared question bank: every logged-in user can read and add questions.
 create table if not exists public.questions (
